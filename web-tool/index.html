@@ -80,13 +80,11 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywh
       <div style="margin-top:14px">
         <label for="raw">Domain URLs</label>
         <textarea id="raw" spellcheck="false" placeholder="example.com, shop.example.com&#10;https://www.another-site.com/path"></textarea>
-        <p class="hint">Separate by comma, new line, space, semicolon or pipe. Links, Markdown, bullets, protocols, paths and ports are handled.</p>
+        <p class="hint">Separate by comma, new line, space, semicolon or pipe. Links, Markdown, bullets, protocols, paths and ports are handled. www. is dropped: www.united.com is added as united.com.</p>
       </div>
       <div class="row">
         <div><label for="size">Domains per link</label>
           <select id="size"><option value="100">100</option><option value="200" selected>200</option><option value="500">500</option><option value="1000">1000 (modal max)</option></select></div>
-        <div><label for="www">www. handling</label>
-          <select id="www"><option value="keep" selected>Keep as typed</option><option value="strip">Strip www.</option><option value="both">Add both versions</option></select></div>
       </div>
       <div class="row"><button type="button" id="sample">Load sample</button><button type="button" id="clear">Clear</button></div>
     </section>
@@ -126,7 +124,7 @@ let clean=[],links=[];
 
 function panelHost(v){v=v.trim().toLowerCase();if(!v)return '';const m=v.match(/([a-z0-9-]+)\.inone\.useinsider\.com/);if(m)return m[1]+'.inone.useinsider.com';if(/^[a-z0-9-]+$/.test(v))return v+'.inone.useinsider.com';return null}
 function tokenize(raw){return raw.replace(/\[([^\]]*)\]\(([^)]*)\)/g,(m,t,u)=>' '+(/\.[a-z]{2,}/i.test(t)?t:u)+' ').replace(/[\[\](){}<>"'`]/g,' ').split(/[\s,;|]+/).map(t=>t.replace(/^(?:[-*•·]+|\d+[.)])/,'')).filter(t=>/[a-z]/i.test(t))}
-function normalize(t){let s=t.trim().toLowerCase().replace(/^["'<(\[]+|["'>)\],.]+$/g,'');s=s.replace(/^[a-z][a-z0-9+.-]*:\/\//,'').split(/[\/?#]/)[0];return s.replace(/^[^@]*@/,'').replace(/:\d+$/,'').replace(/\.$/,'')}
+function normalize(t){let s=t.trim().toLowerCase().replace(/^["'<(\[]+|["'>)\],.]+$/g,'');s=s.replace(/^[a-z][a-z0-9+.-]*:\/\//,'').split(/[\/?#]/)[0];return s.replace(/^[^@]*@/,'').replace(/:\d+$/,'').replace(/\.$/,'').replace(/^www\./,'')}
 function lev(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
 function typos(list){const base=d=>d.split('.').slice(-2).join('.'),n={};list.forEach(d=>{const b=base(d);n[b]=(n[b]||0)+1});const common=Object.keys(n).filter(b=>n[b]>=3);const out=[];list.forEach(d=>{const b=base(d);if(n[b]>1)return;const m=common.find(c=>c!==b&&lev(b,c)<=2);if(m)out.push({d,m})});return out}
 const b64=s=>btoa(unescape(encodeURIComponent(s)));
@@ -137,14 +135,11 @@ function run(){
   const host=panelHost($('panel').value);
   $('panelHint').textContent=host===null?'Not recognised. Use a panel name like teleflorapartnertest or a *.inone.useinsider.com URL.':host?'Target: '+host:'Panel name or any URL from that panel.';
   $('panelHint').style.color=host===null?'var(--bad)':'';
-  const mode=$('www').value,seen=new Set(),bad=[];let dup=0;clean=[];
+  const seen=new Set(),bad=[];let dup=0;clean=[];
   for(const t of tokenize($('raw').value)){
     const d=normalize(t);
     if(!DOMAIN.test(d)){bad.push(t);continue}
-    let list=[d];
-    if(mode==='strip'&&d.startsWith('www.'))list=[d.slice(4)];
-    if(mode==='both')list=d.startsWith('www.')?[d.slice(4),d]:[d,'www.'+d];
-    for(const x of list){if(seen.has(x)){dup++;continue}seen.add(x);clean.push(x)}
+    if(seen.has(d)){dup++;continue}seen.add(d);clean.push(d)
   }
   const size=+$('size').value,batches=[];
   for(let i=0;i<clean.length;i+=size)batches.push(clean.slice(i,i+size));
@@ -162,7 +157,7 @@ $('copyClean').addEventListener('click',()=>clean.length?copy(clean.join('\n'),c
 $('sample').addEventListener('click',()=>{$('raw').value='united.com, https://www.teleflora.com/flowers?x=1\n- shop.example.com; images.example.com\n[www.legacy.com](https://www.legacy.com)\nnot a domain, united.com\nmountcastle.blomingtribute.com\na.bloomingtribute.com b.bloomingtribute.com c.bloomingtribute.com';run()});
 $('clear').addEventListener('click',()=>{$('raw').value='';run();$('raw').focus()});
 $('panel').addEventListener('input',()=>{store.set('io-panel',$('panel').value);run()});
-['raw','size','www'].forEach(id=>$(id).addEventListener('input',run));
+['raw','size'].forEach(id=>$(id).addEventListener('input',run));
 $('panel').value=store.get('io-panel')||'teleflorapartnertest';
 run();
 }
