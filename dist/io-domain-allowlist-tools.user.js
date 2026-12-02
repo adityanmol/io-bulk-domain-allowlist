@@ -2,7 +2,7 @@
 // @name         IO Domain Allowlist Tools
 // @namespace    bluecore.cam
 // @author       Aditya Anmol
-// @version      1.4.1
+// @version      1.4.2
 // @description  Bulk Add domains to the InsiderOne Domain Allowlist, and flag template domains that are not allowlisted in the Architect HTML editor.
 // @match        https://*.inone.useinsider.com/*
 // @run-at       document-idle
@@ -31,7 +31,8 @@
   function normalize(t) {
     let s = t.trim().toLowerCase().replace(/^["'<(\[]+|["'>)\],.]+$/g, '');
     s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').split(/[\/?#]/)[0];
-    return s.replace(/^[^@]*@/, '').replace(/:\d+$/, '').replace(/\.$/, '');
+    /* www. is never stored: www.united.com is matched and added as united.com */
+    return s.replace(/^[^@]*@/, '').replace(/:\d+$/, '').replace(/\.$/, '').replace(/^www\./, '');
   }
 
   /* Tolerates Markdown links [a.com](https://a.com), HTML/Slack <links|text>,
@@ -51,8 +52,6 @@
       const d = normalize(t);
       if (!DOMAIN.test(d)) { bad.push(t); continue; }
       let list = [d];
-      if (mode === 'strip' && d.startsWith('www.')) list = [d.slice(4)];
-      if (mode === 'both') list = d.startsWith('www.') ? [d.slice(4), d] : [d, 'www.' + d];
       for (const x of list) { if (seen.has(x)) { dup++; continue; } seen.add(x); clean.push(x); }
     }
     return { clean, bad, dup };
@@ -325,12 +324,10 @@
             <div>
               <label for="raw">Domain URLs</label>
               <textarea id="raw" spellcheck="false" placeholder="example.com, shop.example.com&#10;https://www.another-site.com/path"></textarea>
-              <p class="hint">Separate by comma, new line, space, semicolon or pipe. Links, Markdown, bullets, protocols, paths and ports are handled.</p>
+              <p class="hint">Separate by comma, new line, space, semicolon or pipe. Links, Markdown, bullets, protocols, paths and ports are handled. www. is dropped: www.united.com is added as united.com.</p>
               <div class="row">
                 <div><label for="size">Domains per batch</label>
                   <select id="size"><option>100</option><option selected>200</option><option>500</option><option value="1000">1000 (modal max)</option></select></div>
-                <div><label for="www">www. handling</label>
-                  <select id="www"><option value="keep">Keep as typed</option><option value="strip">Strip www.</option><option value="both">Add both versions</option></select></div>
               </div>
             </div>
             <div aria-live="polite">
@@ -352,9 +349,8 @@
       </div>
     </div>`;
     const $ = id => r.getElementById(id);
-    const sizeSel = $('size'), wwwSel = $('www');
+    const sizeSel = $('size');
     sizeSel.value = store.lget('ioBulkAddSize') || '200';
-    wwwSel.value = store.lget('ioBulkAddWww') || 'keep';
     let batches = [], existing = null;
     existingDomains().then(set => {
       existing = set;
@@ -365,7 +361,7 @@
     }).catch(() => { $('exStatus').textContent = 'Could not read the current allowlist.'; });
 
     function render() {
-      const parsed = parse($('raw').value, wwwSel.value);
+      const parsed = parse($('raw').value);
       const { bad, dup } = parsed;
       const already = existing ? parsed.clean.filter(d => existing.has(d)) : [];
       const clean = existing ? parsed.clean.filter(d => !existing.has(d)) : parsed.clean;
@@ -390,13 +386,12 @@
     }
     function start(i) {
       console.info('[IO Bulk Add] Load clicked for batch', i + 1, 'of', batches.length);
-      store.lset('ioBulkAddSize', sizeSel.value); store.lset('ioBulkAddWww', wwwSel.value);
+      store.lset('ioBulkAddSize', sizeSel.value);
       close();
       runBatch({ host: location.host, batches, current: i });
     }
     $('raw').addEventListener('input', render);
     sizeSel.addEventListener('change', render);
-    wwwSel.addEventListener('change', render);
     $('go').addEventListener('click', () => start(0));
     $('list').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) start(+b.dataset.i); });
     const close = () => { slot.innerHTML = ''; document.removeEventListener('keydown', onKey, true); };
@@ -576,7 +571,7 @@
     if (allow && !force && Date.now() - allowAt < 60000) return allow;
     const r = await fetch('/api/architect/v3/allowlist/domain', { credentials: 'include', headers: { Accept: 'application/json' } });
     const list = await r.json();
-    allow = new Set(list.map(s => String(s).toLowerCase().trim()));
+    allow = new Set(list.map(s => String(s).toLowerCase().trim().replace(/^www\./, '')));
     allowAt = Date.now();
     return allow;
   }
@@ -586,7 +581,7 @@
       return i => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= i) lo = m; else hi = m - 1; } return lo + 1; }; })();
     const found = new Map();
     const add = (d, i, kind) => {
-      d = d.toLowerCase().replace(/\.$/, '');
+      d = d.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
       if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(d)) return;
       if (/\.(png|jpe?g|gif|svg|css|js|html?|webp)$/.test(d)) return;
       let e = found.get(d); if (!e) found.set(d, e = { d, kinds: new Set(), lines: new Set() });
