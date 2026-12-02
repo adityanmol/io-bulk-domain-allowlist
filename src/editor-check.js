@@ -25,7 +25,7 @@
     if (allow && !force && Date.now() - allowAt < 60000) return allow;
     const r = await fetch('/api/architect/v3/allowlist/domain', { credentials: 'include', headers: { Accept: 'application/json' } });
     const list = await r.json();
-    allow = new Set(list.map(s => String(s).toLowerCase().trim()));
+    allow = new Set(list.map(s => String(s).toLowerCase().trim().replace(/^www\./, '')));
     allowAt = Date.now();
     return allow;
   }
@@ -35,7 +35,7 @@
       return i => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= i) lo = m; else hi = m - 1; } return lo + 1; }; })();
     const found = new Map();
     const add = (d, i, kind) => {
-      d = d.toLowerCase().replace(/\.$/, '');
+      d = d.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
       if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(d)) return;
       if (/\.(png|jpe?g|gif|svg|css|js|html?|webp)$/.test(d)) return;
       let e = found.get(d); if (!e) found.set(d, e = { d, kinds: new Set(), lines: new Set() });
