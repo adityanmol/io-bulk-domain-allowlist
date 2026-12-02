@@ -10,6 +10,7 @@ Chrome extension and Tampermonkey userscript for the InsiderOne (IO) panel.
 - Adds a **Bulk Add** button to the right of **+ Add Domains**.
 - Paste any list: commas, new lines, spaces, semicolons, Markdown links, Slack links, bullets, full URLs.
 - Cleans, dedupes and validates the list; flags likely typos (e.g. `blomingtribute.com`).
+- Drops a leading `www.`: `www.united.com` is matched against and added as `united.com`. The same rule applies to the allowlist itself and to the editor check.
 - Reads the panel's current allowlist and skips domains already in it, because IO rejects a whole batch if any domain already exists.
 - Opens IO's own Add Domains drawer and types the domains in as chips, without reloading the page. You review and click **Add**.
 - Splits large lists into batches (default 200, modal max 1000).
