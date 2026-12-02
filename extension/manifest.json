@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "IO Domain Allowlist Tools",
+  "version": "1.4.1",
+  "author": "Aditya Anmol",
+  "description": "Bulk Add domains to the InsiderOne Domain Allowlist, and flag template domains that are not allowlisted in the Architect HTML editor.",
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.inone.useinsider.com/*"
+      ],
+      "js": [
+        "content.js",
+        "editor-check.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ]
+}
