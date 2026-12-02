@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Aditya Anmol">
+<title>IO Bulk Domain Allowlist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Matches the InsiderOne (IO) panel: Figtree, #eff2f4 page, white cards,
+   IO primary #0a2ecc, light primary #dae1fb, 4px radii, grey hairlines. */
+:root{color-scheme:light;--bg:#eff2f4;--card:#fff;--ink:#2c3546;--muted:#5f6b7a;--line:#e3e6eb;--field:#c9ced6;--pri:#0a2ecc;--pri-h:#0825a8;--pri-l:#dae1fb;--pri-lh:#c9d3f8;--ok:#12805c;--warn:#b45309;--bad:#d1293d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,sans-serif}
+.top{background:#fff;border-bottom:1px solid var(--line);padding:16px max(4vw,16px)}
+.top h1{margin:0;font-size:20px;font-weight:600;color:#292929}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:20px}
+.card h2{margin:0 0 14px;font-size:16px;font-weight:600}
+label{display:block;font-weight:600;margin:0 0 6px;font-size:13px}
+.hint{color:var(--muted);font-size:12px;margin:6px 0 0}
+input[type=text],textarea,select{width:100%;color:var(--ink);background:#fff;border:1px solid var(--field);border-radius:4px;padding:9px 12px;font:15px Figtree,system-ui,sans-serif}
+select{height:40px;padding:0 10px}
+textarea{min-height:240px;resize:vertical;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+input:hover,textarea:hover,select:hover{border-color:#9aa3b0}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px rgba(10,46,204,.15)}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}.row>div{flex:1 1 150px}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:4px;border:1px solid var(--field);background:#fff;color:var(--ink);font:500 15px Figtree,system-ui,sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap}
+button:hover,.btn:hover{background:#f4f6f9}
+.pri{background:var(--pri);border-color:var(--pri);color:#fff}.pri:hover{background:var(--pri-h)}
+.sec{background:var(--pri-l);border-color:var(--pri-l);color:var(--pri)}.sec:hover{background:var(--pri-lh)}
+button:focus-visible,.btn:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:4px;margin-bottom:14px}
+.st{padding:10px 12px;border-left:1px solid var(--line)}.st:first-child{border-left:0}
+.st b{display:block;font-size:22px;font-weight:600;line-height:1.2}.st span{font-size:12px;color:var(--muted)}
+.ok b{color:var(--ok)}.dup b{color:var(--warn)}.bad b{color:var(--bad)}
+@media(max-width:480px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.st:nth-child(3){border-left:0}}
+.panel{border:1px solid var(--line);border-radius:4px;padding:0 12px}
+.batch{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.batch:first-child{border-top:0}
+.batch strong{display:block;font-weight:600}
+.batch small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.empty{color:var(--muted);text-align:center;padding:28px 0;margin:0}
+details{margin-top:12px;border-radius:4px;padding:8px 12px}
+details.warn{background:#fff8eb;border:1px solid #fde2b5}
+details.err{background:#fff1f2;border:1px solid #fbd0d5}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+details ul{margin:6px 0 0;padding-left:18px;max-height:160px;overflow:auto;font-size:12px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step{background:#fff;border:1px solid var(--line);border-radius:4px;padding:14px 16px}
+.step h3{margin:0 0 4px;font-size:14px;font-weight:600;color:var(--pri)}
+.step p{margin:0;color:var(--muted);font-size:13px}
+.note{color:var(--muted);font-size:12px;margin:16px 0 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2c3546;color:#fff;padding:10px 16px;border-radius:4px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>IO Bulk Domain Allowlist</h1>
+  <p>Paste domains, then open IO's Add Domains modal with every domain already added as a chip.</p>
+</header>
+<main>
+  <div class="grid">
+    <section class="card" aria-label="Input">
+      <h2>Domains to add</h2>
+      <label for="panel">IO panel</label>
+      <input type="text" id="panel" placeholder="teleflorapartnertest or a full panel URL" autocomplete="off" spellcheck="false">
+      <p class="hint" id="panelHint">Panel name or any URL from that panel.</p>
+      <div style="margin-top:14px">
+        <label for="raw">Domain URLs</label>
+        <textarea id="raw" spellcheck="false" placeholder="example.com, shop.example.com&#10;https://www.another-site.com/path"></textarea>
+        <p class="hint">Separate by comma, new line, space, semicolon or pipe. Links, Markdown, bullets, protocols, paths and ports are handled.</p>
+      </div>
+      <div class="row">
+        <div><label for="size">Domains per link</label>
+          <select id="size"><option value="100">100</option><option value="200" selected>200</option><option value="500">500</option><option value="1000">1000 (modal max)</option></select></div>
+        <div><label for="www">www. handling</label>
+          <select id="www"><option value="keep" selected>Keep as typed</option><option value="strip">Strip www.</option><option value="both">Add both versions</option></select></div>
+      </div>
+      <div class="row"><button type="button" id="sample">Load sample</button><button type="button" id="clear">Clear</button></div>
+    </section>
+
+    <section class="card" aria-label="Output" aria-live="polite">
+      <h2>Ready to add</h2>
+      <div class="stats">
+        <div class="st ok"><b id="sValid">0</b><span>Ready</span></div>
+        <div class="st dup"><b id="sDup">0</b><span>Duplicates</span></div>
+        <div class="st bad"><b id="sBad">0</b><span>Invalid</span></div>
+        <div class="st"><b id="sLinks">0</b><span>Links</span></div>
+      </div>
+      <div class="panel" id="batches"><p class="empty">Enter a panel and paste domains to generate links.</p></div>
+      <details class="warn" id="typoBox" hidden open><summary id="typoSum">Possible typos</summary><ul id="typoList"></ul></details>
+      <details class="err" id="badBox" hidden><summary>Invalid entries (skipped)</summary><ul id="badList"></ul></details>
+      <div class="row"><button type="button" id="copyClean">Copy clean list</button></div>
+    </section>
+  </div>
+
+  <div class="steps">
+    <div class="step"><h3>1. Paste</h3><p>Any messy list: a sheet column, Slack message or doc.</p></div>
+    <div class="step"><h3>2. Open in IO</h3><p>Each link opens Settings, Security with Add Domains pre-filled.</p></div>
+    <div class="step"><h3>3. Review chips</h3><p>Check the count (e.g. 150/1000) and remove anything unwanted.</p></div>
+    <div class="step"><h3>4. Click Add</h3><p>IO rejects a batch if any domain is already allowlisted, so remove those first.</p></div>
+  </div>
+  <p class="note">How it works: IO's modal reads a <code>values</code> URL parameter holding a base64, comma-separated list (<code>?openAddModal=true&amp;type=domain&amp;values=...</code>). Nothing is saved until you click Add. For skipping existing domains automatically, use the IO Domain Allowlist Tools extension. Built by Aditya Anmol.</p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DOMAIN=/^(?=.{1,253}$)(?:(?!-)[a-z0-9-]{1,63}(?<!-)\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/;
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let clean=[],links=[];
+
+function panelHost(v){v=v.trim().toLowerCase();if(!v)return '';const m=v.match(/([a-z0-9-]+)\.inone\.useinsider\.com/);if(m)return m[1]+'.inone.useinsider.com';if(/^[a-z0-9-]+$/.test(v))return v+'.inone.useinsider.com';return null}
+function tokenize(raw){return raw.replace(/\[([^\]]*)\]\(([^)]*)\)/g,(m,t,u)=>' '+(/\.[a-z]{2,}/i.test(t)?t:u)+' ').replace(/[\[\](){}<>"'`]/g,' ').split(/[\s,;|]+/).map(t=>t.replace(/^(?:[-*•·]+|\d+[.)])/,'')).filter(t=>/[a-z]/i.test(t))}
+function normalize(t){let s=t.trim().toLowerCase().replace(/^["'<(\[]+|["'>)\],.]+$/g,'');s=s.replace(/^[a-z][a-z0-9+.-]*:\/\//,'').split(/[\/?#]/)[0];return s.replace(/^[^@]*@/,'').replace(/:\d+$/,'').replace(/\.$/,'')}
+function lev(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
+function typos(list){const base=d=>d.split('.').slice(-2).join('.'),n={};list.forEach(d=>{const b=base(d);n[b]=(n[b]||0)+1});const common=Object.keys(n).filter(b=>n[b]>=3);const out=[];list.forEach(d=>{const b=base(d);if(n[b]>1)return;const m=common.find(c=>c!==b&&lev(b,c)<=2);if(m)out.push({d,m})});return out}
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1600)}
+async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg)}catch(e){toast('Copy blocked by browser')}}
+
+function run(){
+  const host=panelHost($('panel').value);
+  $('panelHint').textContent=host===null?'Not recognised. Use a panel name like teleflorapartnertest or a *.inone.useinsider.com URL.':host?'Target: '+host:'Panel name or any URL from that panel.';
+  $('panelHint').style.color=host===null?'var(--bad)':'';
+  const mode=$('www').value,seen=new Set(),bad=[];let dup=0;clean=[];
+  for(const t of tokenize($('raw').value)){
+    const d=normalize(t);
+    if(!DOMAIN.test(d)){bad.push(t);continue}
+    let list=[d];
+    if(mode==='strip'&&d.startsWith('www.'))list=[d.slice(4)];
+    if(mode==='both')list=d.startsWith('www.')?[d.slice(4),d]:[d,'www.'+d];
+    for(const x of list){if(seen.has(x)){dup++;continue}seen.add(x);clean.push(x)}
+  }
+  const size=+$('size').value,batches=[];
+  for(let i=0;i<clean.length;i+=size)batches.push(clean.slice(i,i+size));
+  $('sValid').textContent=clean.length;$('sDup').textContent=dup;$('sBad').textContent=bad.length;$('sLinks').textContent=host?batches.length:0;
+  $('badBox').hidden=!bad.length;$('badList').innerHTML=bad.slice(0,500).map(b=>'<li>'+esc(b)+'</li>').join('');
+  const ty=typos(clean);$('typoBox').hidden=!ty.length;
+  $('typoSum').textContent=`Possible typo${ty.length>1?'s':''} (${ty.length}, still included)`;
+  $('typoList').innerHTML=ty.map(t=>`<li><code>${esc(t.d)}</code>: did you mean <code>${esc(t.m)}</code>?</li>`).join('');
+  if(!clean.length||!host){$('batches').innerHTML='<p class="empty">'+(clean.length?'Enter a valid IO panel to build links.':'Enter a panel and paste domains to generate links.')+'</p>';links=[];return}
+  links=batches.map(b=>'https://'+host+'/settings?openAddModal=true&type=domain&values='+encodeURIComponent(b64(b.join(',')))+'#security');
+  $('batches').innerHTML=batches.map((b,i)=>`<div class="batch"><div><strong>Batch ${i+1} of ${batches.length}: ${b.length} domain${b.length>1?'s':''}</strong><small>${esc(b[0])}${b.length>1?' to '+esc(b[b.length-1]):''}</small></div><div class="acts"><a class="btn pri" href="${esc(links[i])}" target="_blank" rel="noopener">Open in IO</a><button type="button" class="sec" data-copy="${i}">Copy link</button></div></div>`).join('');
+}
+$('batches').addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b)copy(links[+b.dataset.copy],'Link copied')});
+$('copyClean').addEventListener('click',()=>clean.length?copy(clean.join('\n'),clean.length+' domains copied'):toast('Nothing to copy'));
+$('sample').addEventListener('click',()=>{$('raw').value='united.com, https://www.teleflora.com/flowers?x=1\n- shop.example.com; images.example.com\n[www.legacy.com](https://www.legacy.com)\nnot a domain, united.com\nmountcastle.blomingtribute.com\na.bloomingtribute.com b.bloomingtribute.com c.bloomingtribute.com';run()});
+$('clear').addEventListener('click',()=>{$('raw').value='';run();$('raw').focus()});
+$('panel').addEventListener('input',()=>{store.set('io-panel',$('panel').value);run()});
+['raw','size','www'].forEach(id=>$(id).addEventListener('input',run));
+$('panel').value=store.get('io-panel')||'teleflorapartnertest';
+run();
+}
+</script>
+</body>
+</html>
