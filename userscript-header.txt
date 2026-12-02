@@ -1,0 +1,10 @@
+// ==UserScript==
+// @name         IO Domain Allowlist Tools
+// @namespace    bluecore.cam
+// @author       Aditya Anmol
+// @version      1.4.1
+// @description  Bulk Add domains to the InsiderOne Domain Allowlist, and flag template domains that are not allowlisted in the Architect HTML editor.
+// @match        https://*.inone.useinsider.com/*
+// @run-at       document-idle
+// @grant        none
+// ==/UserScript==
