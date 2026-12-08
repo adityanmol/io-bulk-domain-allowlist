@@ -15,10 +15,14 @@ Chrome extension and Tampermonkey userscript for the InsiderOne (IO) panel.
 - Opens IO's own Add Domains drawer and types the domains in as chips, without reloading the page. You review and click **Add**.
 - Splits large lists into batches (default 200, modal max 1000).
 
-### 2. Allowlist check (Architect HTML editor)
-- On `/architect/.../editor` pages, shows a pill above Save: "N domains not in allowlist".
-- The panel lists each missing domain, how it is used (Link, Image, Email address, Text mention) and its line numbers, and whether its parent domain is listed.
-- Re-checks automatically while you edit. **Add missing to allowlist** opens Settings in a new tab with Bulk Add pre-filled.
+### 2. Allowlist check (IO email editors)
+- Runs on:
+  - Architect HTML editor: `/architect/.../editor` (CodeMirror)
+  - Email template HTML editor: `/email/templates/<id>` (CodeMirror)
+  - Drag-and-drop editor: `/email/<id>/design/editor` (Stripo; reads the compiled HTML and CSS via `StripoEditorApi.actionsApi.getTemplateData`)
+- Shows a pill: "N domains not in allowlist" (above Save in the HTML editors, bottom centre in the drag-and-drop editor).
+- The panel lists each missing domain, how it is used (Link, Image, Email address, Text mention), its line numbers (HTML editors) or number of uses (drag-and-drop), and whether its parent domain is listed.
+- Re-checks automatically while you edit (every 2s in the HTML editors, every 5s in drag-and-drop). **Add missing to allowlist** opens Settings in a new tab with Bulk Add pre-filled.
 
 ## IO internals it relies on
 - Allowlist: `GET /api/architect/v3/allowlist/domain` returns a flat JSON array of domains (confirmed on teleflorapartnertest).
