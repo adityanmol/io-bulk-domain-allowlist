@@ -1,4 +1,4 @@
-/* IO Domain Allowlist Tools v1.4.2 by Aditya Anmol */
+/* IO Domain Allowlist Tools v1.5.0 by Aditya Anmol */
 /* IO Bulk Domain Allowlist: injects a "Bulk Add" CTA next to "+ Add Domains"
    on Settings > Security, and opens IO's own Add Domains modal pre-filled
    through its `values` URL parameter (base64 of a comma-separated list). */
