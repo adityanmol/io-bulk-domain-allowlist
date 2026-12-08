@@ -1,5 +1,8 @@
-/* IO Allowlist Check for the Architect HTML editor.
-   Reads the template from the CodeMirror editor, extracts every domain it uses
+/* IO Allowlist Check for IO's email editors:
+   - Architect HTML editor      /architect/.../editor          (CodeMirror)
+   - Email template HTML editor /email/templates/<id>          (CodeMirror)
+   - Drag-and-drop (Stripo)     /email/<id>/design/editor      (StripoEditorApi)
+   Reads the template, extracts every domain it uses
    and compares it with the panel's allowlist (/api/architect/v3/allowlist/domain).
    Shows a pill next to the editor's bottom bar and a panel listing what is missing. */
 (function () {
@@ -7,17 +10,31 @@
   if (window.__ioAllowlistCheck) return;
   window.__ioAllowlistCheck = true;
 
-  const isEditor = () => /\/architect\/.*\/editor/.test(location.pathname);
+  const isEditor = () => /\/architect\/.*\/editor|\/email\/templates\/\d+|\/email\/\d+\/design\/editor/.test(location.pathname);
+  const isStripo = () => !!window.StripoEditorApi && !document.querySelector('.cm-content');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TLD = '(?:com|org|net|io|email|co|us|ca|info|biz|uk|de|fr|au|in|me|app|shop|store|xyz)';
   let allow = null, allowAt = 0, lastLen = -1, lastHash = 0, results = null, open = false;
 
+  /* CodeMirror HTML editors first; otherwise the Stripo drag-and-drop editor's
+     compiled HTML + CSS via StripoEditorApi.actionsApi.getTemplateData. */
   function getDoc() {
     const c = document.querySelector('.cm-content');
-    if (!c) return null;
-    const t = c.cmTile || c.cmView;
-    try { if (t && t.view) return t.view.state.doc.toString(); } catch (e) {}
-    return [...document.querySelectorAll('.cm-line')].map(e => e.innerText).join('\n');
+    if (c) {
+      const t = c.cmTile || c.cmView;
+      try { if (t && t.view) return Promise.resolve(t.view.state.doc.toString()); } catch (e) {}
+      return Promise.resolve([...document.querySelectorAll('.cm-line')].map(e => e.innerText).join('\n'));
+    }
+    const api = window.StripoEditorApi && window.StripoEditorApi.actionsApi;
+    if (api && api.getTemplateData) {
+      return new Promise(resolve => {
+        const timer = setTimeout(() => resolve(null), 4000);
+        try {
+          api.getTemplateData(d => { clearTimeout(timer); resolve(d ? (d.html || '') + '\n' + (d.css || '') : null); });
+        } catch (e) { clearTimeout(timer); resolve(null); }
+      });
+    }
+    return Promise.resolve(null);
   }
   function hash(s) { let h = 0; for (let i = 0; i < s.length; i += 7) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 
@@ -70,6 +87,8 @@
   .pill:hover{background:#f4f6f9}
   .dot{width:9px;height:9px;border-radius:50%;background:#9aa3b0}
   .ok .dot{background:#12805c}.bad .dot{background:#d1293d}
+  .wide .pill{right:auto;left:50%;transform:translateX(-50%);bottom:20px}
+  .wide .pnl{right:auto;left:50%;transform:translateX(-50%);bottom:64px}
   .pnl{position:fixed;right:24px;bottom:120px;z-index:2147483646;width:min(460px,calc(100vw - 48px));max-height:min(560px,calc(100vh - 160px));display:flex;flex-direction:column;background:#fff;color:#2c3546;border:1px solid #e3e6eb;border-radius:4px;box-shadow:0 12px 40px rgba(29,36,51,.22);font-size:13px;line-height:1.45}
   .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e3e6eb}
   .hd b{font-size:15px}
@@ -98,13 +117,14 @@
     host.style.setProperty('--io-font', (ioEl && getComputedStyle(ioEl).fontFamily) || getComputedStyle(document.body).fontFamily);
     document.body.appendChild(host);
     root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${CSS}</style><div id="pill"></div><div id="pnl"></div>`;
+    root.innerHTML = `<style>${CSS}</style><div id="wrap"><div id="pill"></div><div id="pnl"></div></div>`;
     return root;
   }
   function teardown() { if (host) { host.remove(); host = root = null; } results = null; lastLen = -1; }
 
   function renderPill() {
-    const r = ensure(), miss = results ? results.filter(x => x.status === 'missing') : null;
+    const r0 = ensure(); r0.getElementById('wrap').className = isStripo() ? 'wide' : '';
+    const r = r0, miss = results ? results.filter(x => x.status === 'missing') : null;
     const cls = !results ? '' : miss.length ? 'bad' : 'ok';
     const txt = !results ? 'Checking allowlist...' : miss.length ? `${miss.length} domain${miss.length > 1 ? 's' : ''} not in allowlist` : 'All domains allowlisted';
     r.getElementById('pill').innerHTML = `<button class="pill ${cls}" id="pb" title="IO Allowlist check"><span class="dot"></span>${txt}</button>`;
@@ -112,7 +132,7 @@
   }
 
   const rowHtml = x => `<div class="row"><div class="d">${esc(x.d)}${x.status === 'missing' ? (x.parent ? `<span class="tag t-par">parent ${esc(x.parent)} listed</span>` : '<span class="tag t-miss">not listed</span>') : '<span class="tag t-in">listed</span>'}</div>
-    <div class="meta">${esc([...x.kinds].join(', '))}<br>line ${[...x.lines].slice(0, 4).join(', ')}${x.lines.size > 4 ? '...' : ''}</div></div>`;
+    <div class="meta">${esc([...x.kinds].join(', '))}${isStripo() ? `<br>${x.lines.size} use${x.lines.size > 1 ? 's' : ''}` : `<br>line ${[...x.lines].slice(0, 4).join(', ')}${x.lines.size > 4 ? '...' : ''}`}</div></div>`;
 
   function renderPanel() {
     const r = ensure(), p = r.getElementById('pnl');
@@ -138,9 +158,15 @@
     };
   }
 
+  let busy = false;
   async function check(force) {
     if (!isEditor()) { teardown(); return; }
-    const doc = getDoc();
+    if (busy) return;
+    busy = true;
+    try { await runCheck(force); } finally { busy = false; }
+  }
+  async function runCheck(force) {
+    const doc = await getDoc();
     if (doc == null) return;
     const h = hash(doc);
     if (!force && doc.length === lastLen && h === lastHash) return;
@@ -156,5 +182,6 @@
     renderPill(); renderPanel();
   }
 
-  setInterval(() => check(false), 2000);
+  /* CodeMirror is cheap to read every 2s; Stripo compiles the email, so every 5s. */
+  (function loop() { check(false).finally(() => setTimeout(loop, isStripo() ? 5000 : 2000)); })();
 })();
